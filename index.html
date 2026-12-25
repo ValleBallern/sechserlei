@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sechserlei</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#2A1A5E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sechserlei">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style id="schloss-stil">
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; background: #2A1A5E; color: #fff; }
+body { font: 500 18px/1.45 ui-rounded, "SF Pro Rounded", "Avenir Next", "Segoe UI Variable Text", Roboto, "Segoe UI", system-ui, sans-serif; }
+.schloss { min-height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 14px; max-width: 520px; margin: 0 auto; padding: 32px 24px; }
+.schloss img { width: 84px; height: 84px; border-radius: 20px; }
+.schloss h1 { font-size: 34px; line-height: 1.1; font-weight: 800; }
+.schloss p { color: #CFC4F2; } .schloss .fehler { color: #FFCB2E; font-weight: 700; min-height: 1.45em; }
+.schloss form { display: grid; gap: 14px; }
+.schloss label { font-weight: 700; }
+.schloss input { width: 100%; min-height: 58px; margin-top: 6px; border: 0; border-radius: 16px; padding: 0 16px; font: inherit; font-size: 20px; font-weight: 600; background: #fff; color: #231942; }
+.schloss button { min-height: 62px; border: 0; border-radius: 18px; font: inherit; font-size: 21px; font-weight: 800; background: #FFCB2E; color: #231942; box-shadow: 0 5px 0 #C08B00; cursor: pointer; }
+.schloss button:active { transform: translateY(4px); box-shadow: 0 1px 0 #C08B00; } .schloss button:disabled { opacity: .6; }
+.schloss :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+</style>
+</head>
+<body>
+<main class="schloss"><p id="lage">Die Karten werden gemischt …</p></main>
+<noscript>Diese Seite braucht JavaScript. Schalte es in den Browser-Einstellungen ein.</noscript>
+<script>
+/* Alles Weitere liegt verschlüsselt in app.bin: Salz (16), IV (16), Prüfsumme (32), Inhalt.
+   Schlüssel: PBKDF2-SHA-256 aus dem Code, dann HMAC-SHA-256 prüfen und AES-256-CBC öffnen. */
+(function () {
+  'use strict';
+  var RUNDEN = 600000, MERK = 'sechserlei-schluessel', haupt = document.querySelector('.schloss'), paket = null;
+  function lies() { try { return localStorage.getItem(MERK); } catch (e) { return null; } }
+  function merke(k) { try { localStorage.setItem(MERK, k); } catch (e) {} }
+  function vergiss() { try { localStorage.removeItem(MERK); } catch (e) {} }
+  function zuText(b) { return btoa(String.fromCharCode.apply(null, b)); }
+  function zuBytes(t) { return Uint8Array.from(atob(t), function (c) { return c.charCodeAt(0); }); }
+  function sauber(t) { return t.normalize('NFC').toLowerCase().replace(/[^a-z0-9äöüß]+/g, ' ').trim(); }
+  async function leite(code) {
+    var k = await crypto.subtle.importKey('raw', new TextEncoder().encode(sauber(code)), 'PBKDF2', false, ['deriveBits']);
+    return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: paket.slice(0, 16), iterations: RUNDEN }, k, 512));
+  }
+  /* Liefert den Inhalt oder null, wenn der Schlüssel nicht passt. */
+  async function oeffne(schluessel) {
+    if (schluessel.length !== 64) return null;
+    var pr = await crypto.subtle.importKey('raw', schluessel.slice(32), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
+    var teil = new Uint8Array(paket.length - 32); teil.set(paket.slice(0, 32)); teil.set(paket.slice(64), 32);
+    if (!await crypto.subtle.verify('HMAC', pr, paket.slice(32, 64), teil)) return null;
+    var k = await crypto.subtle.importKey('raw', schluessel.slice(0, 32), 'AES-CBC', false, ['decrypt']);
+    return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-CBC', iv: paket.slice(16, 32) }, k, paket.slice(64))));
+  }
+  function starte(inhalt) {
+    var s = document.createElement('style'); s.textContent = inhalt.css; document.getElementById('schloss-stil').replaceWith(s);
+    haupt.remove(); var d = document.createElement('div'); d.id = 'app'; d.setAttribute('aria-live', 'off'); d.innerHTML = '<p class="laden">Die Karten werden gemischt …</p>'; document.body.prepend(d);
+    window.FRAGEN = inhalt.fragen;
+    inhalt.js.forEach(function (t) { var j = document.createElement('script'); j.textContent = t; document.body.appendChild(j); });
+  }
+  function frage() {
+    haupt.innerHTML = '<img src="icon-192.png" alt=""><h1>Sechserlei</h1><p>Diese App ist privat. Zum Öffnen brauchst du den Familien-Code. Dieses Gerät merkt ihn sich.</p><form><label>Familien-Code<input name="code" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" required></label><button>Öffnen</button><p class="fehler" role="alert"></p></form>';
+    var f = haupt.querySelector('form'), b = f.querySelector('button'), m = f.querySelector('.fehler');
+    f.addEventListener('submit', async function (e) {
+      e.preventDefault(); if (b.disabled) return; if (!sauber(f.code.value)) { m.textContent = 'Gib zuerst den Code ein.'; return; }
+      b.disabled = true; b.textContent = 'Wird geprüft …'; m.textContent = '';
+      try { var k = await leite(f.code.value), i = await oeffne(k); if (i) { merke(zuText(k)); starte(i); return; } m.textContent = 'Dieser Code passt nicht. Schau nach Tippfehlern. Groß oder klein ist egal.'; }
+      catch (x) { m.textContent = 'Das hat nicht geklappt. Lade die Seite neu und versuche es noch einmal.'; }
+      b.disabled = false; b.textContent = 'Öffnen';
+    });
+  }
+  function hinweis(t) { haupt.innerHTML = '<h1>Sechserlei</h1><p></p><button>Noch einmal versuchen</button>'; haupt.querySelector('p').textContent = t; haupt.querySelector('button').onclick = function () { location.reload(); }; }
+  (async function () {
+    if (!window.crypto || !crypto.subtle) return hinweis('Dieser Browser kann die App nicht öffnen. Aktualisiere ihn oder prüfe, ob die Adresse mit https beginnt.');
+    try { var r = await fetch('app.bin'); if (!r.ok) throw 0; paket = new Uint8Array(await r.arrayBuffer()); } catch (e) { return hinweis('Die Karten lassen sich gerade nicht laden. Prüfe die Internetverbindung.'); }
+    var k = lies(), i = null;
+    if (k) { try { i = await oeffne(zuBytes(k)); } catch (e) {} if (!i) vergiss(); }
+    if (i) starte(i); else frage();
+  })();
+})();
+</script>
+</body>
+</html>
