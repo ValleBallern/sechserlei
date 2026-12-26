@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Sechserlei</title>
+<title>Trivial Pursuit</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#2A1A5E">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Sechserlei">
+<meta name="apple-mobile-web-app-title" content="Trivial Pursuit">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.webmanifest">
@@ -66,7 +66,7 @@ body { font: 500 18px/1.45 ui-rounded, "SF Pro Rounded", "Avenir Next", "Segoe U
     inhalt.js.forEach(function (t) { var j = document.createElement('script'); j.textContent = t; document.body.appendChild(j); });
   }
   function frage() {
-    haupt.innerHTML = '<img src="icon-192.png" alt=""><h1>Sechserlei</h1><p>Diese App ist privat. Zum Öffnen brauchst du den Familien-Code. Dieses Gerät merkt ihn sich.</p><form><label>Familien-Code<input name="code" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" required></label><button>Öffnen</button><p class="fehler" role="alert"></p></form>';
+    haupt.innerHTML = '<img src="icon-192.png" alt=""><h1>Trivial Pursuit</h1><p>Diese App ist privat. Zum Öffnen brauchst du den Familien-Code. Dieses Gerät merkt ihn sich.</p><form><label>Familien-Code<input name="code" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" required></label><button>Öffnen</button><p class="fehler" role="alert"></p></form>';
     var f = haupt.querySelector('form'), b = f.querySelector('button'), m = f.querySelector('.fehler');
     f.addEventListener('submit', async function (e) {
       e.preventDefault(); if (b.disabled) return; if (!sauber(f.code.value)) { m.textContent = 'Gib zuerst den Code ein.'; return; }
@@ -76,7 +76,7 @@ body { font: 500 18px/1.45 ui-rounded, "SF Pro Rounded", "Avenir Next", "Segoe U
       b.disabled = false; b.textContent = 'Öffnen';
     });
   }
-  function hinweis(t) { haupt.innerHTML = '<h1>Sechserlei</h1><p></p><button>Noch einmal versuchen</button>'; haupt.querySelector('p').textContent = t; haupt.querySelector('button').onclick = function () { location.reload(); }; }
+  function hinweis(t) { haupt.innerHTML = '<h1>Trivial Pursuit</h1><p></p><button>Noch einmal versuchen</button>'; haupt.querySelector('p').textContent = t; haupt.querySelector('button').onclick = function () { location.reload(); }; }
   (async function () {
     if (!window.crypto || !crypto.subtle) return hinweis('Dieser Browser kann die App nicht öffnen. Aktualisiere ihn oder prüfe, ob die Adresse mit https beginnt.');
     try { var r = await fetch('app.bin'); if (!r.ok) throw 0; paket = new Uint8Array(await r.arrayBuffer()); } catch (e) { return hinweis('Die Karten lassen sich gerade nicht laden. Prüfe die Internetverbindung.'); }
