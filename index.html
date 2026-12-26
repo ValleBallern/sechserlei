@@ -35,7 +35,7 @@ body { font: 500 18px/1.45 ui-rounded, "SF Pro Rounded", "Avenir Next", "Segoe U
 <main class="schloss"><p id="lage">Die Karten werden gemischt …</p></main>
 <noscript>Diese Seite braucht JavaScript. Schalte es in den Browser-Einstellungen ein.</noscript>
 <script>
-/* Alles Weitere liegt verschlüsselt in app.bin: Salz (16), IV (16), Prüfsumme (32), Inhalt.
+/* Alles Weitere liegt gepackt und verschlüsselt in app2.bin (app.bin ist die Fassung davor): Salz (16), IV (16), Prüfsumme (32), Inhalt.
    Schlüssel: PBKDF2-SHA-256 aus dem Code, dann HMAC-SHA-256 prüfen und AES-256-CBC öffnen. */
 (function () {
   'use strict';
@@ -50,6 +50,33 @@ body { font: 500 18px/1.45 ui-rounded, "SF Pro Rounded", "Avenir Next", "Segoe U
     var k = await crypto.subtle.importKey('raw', new TextEncoder().encode(sauber(code)), 'PBKDF2', false, ['deriveBits']);
     return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: paket.slice(0, 16), iterations: RUNDEN }, k, 512));
   }
+  /* Gepackt mit gzip. Neue Browser können das selbst, für ältere iPads gibt es entpacke(). */
+  async function packeAus(b) {
+    if (b[0] !== 31 || b[1] !== 139) return b;
+    if (window.DecompressionStream && !/[?&]alt/.test(location.search)) return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    return entpacke(b);
+  }
+  function entpacke(d) {
+    var n = d.length, aus = new Uint8Array((d[n - 4] | d[n - 3] << 8 | d[n - 2] << 16 | d[n - 1] << 24) >>> 0), p = 10, o = 0, puf = 0, da = 0, ende, art, i, l, m, s, e;
+    function bits(k) { while (da < k) { puf |= d[p++] << da; da += 8; } var v = puf & (1 << k) - 1; puf >>>= k; da -= k; return v; }
+    function baum(l) { var z = new Uint16Array(16), w = new Uint16Array(l.length), a = new Uint16Array(16), i; for (i = 0; i < l.length; i++) z[l[i]]++; z[0] = 0; for (i = 1; i < 15; i++) a[i + 1] = a[i] + z[i]; for (i = 0; i < l.length; i++) if (l[i]) w[a[l[i]]++] = i; return { z: z, w: w }; }
+    function lies(t) { var c = 0, f = 0, x = 0, k, z; for (k = 1; k < 16; k++) { c |= bits(1); z = t.z[k]; if (c - z < f) return t.w[x + c - f]; x += z; f = f + z << 1; c <<= 1; } throw new Error('kaputt'); }
+    var LB = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258], LE = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+    var DB = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577], DE = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13], R = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+    do {
+      ende = bits(1); art = bits(2);
+      if (!art) { puf = 0; da = 0; l = d[p] | d[p + 1] << 8; p += 4; aus.set(d.subarray(p, p + l), o); p += l; o += l; continue; }
+      if (art === 1) { l = new Uint8Array(288); l.fill(8, 0, 144); l.fill(9, 144, 256); l.fill(7, 256, 280); l.fill(8, 280); m = new Uint8Array(30).fill(5); }
+      else {
+        var hl = bits(5) + 257, hd = bits(5) + 1, hc = bits(4) + 4, c = new Uint8Array(19), alle = new Uint8Array(hl + hd), t; for (i = 0; i < hc; i++) c[R[i]] = bits(3); t = baum(c);
+        for (i = 0; i < hl + hd;) { s = lies(t); if (s < 16) alle[i++] = s; else { e = s === 16 ? alle[i - 1] : 0; s = s === 16 ? 3 + bits(2) : s === 17 ? 3 + bits(3) : 11 + bits(7); while (s--) alle[i++] = e; } }
+        l = alle.subarray(0, hl); m = alle.subarray(hl);
+      }
+      l = baum(l); m = baum(m);
+      while ((s = lies(l)) !== 256) { if (s < 256) aus[o++] = s; else { s -= 257; e = LB[s] + bits(LE[s]); s = lies(m); s = DB[s] + bits(DE[s]); while (e--) { aus[o] = aus[o - s]; o++; } } }
+    } while (!ende);
+    return aus;
+  }
   /* Liefert den Inhalt oder null, wenn der Schlüssel nicht passt. */
   async function oeffne(schluessel) {
     if (schluessel.length !== 64) return null;
@@ -57,7 +84,7 @@ body { font: 500 18px/1.45 ui-rounded, "SF Pro Rounded", "Avenir Next", "Segoe U
     var teil = new Uint8Array(paket.length - 32); teil.set(paket.slice(0, 32)); teil.set(paket.slice(64), 32);
     if (!await crypto.subtle.verify('HMAC', pr, paket.slice(32, 64), teil)) return null;
     var k = await crypto.subtle.importKey('raw', schluessel.slice(0, 32), 'AES-CBC', false, ['decrypt']);
-    return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-CBC', iv: paket.slice(16, 32) }, k, paket.slice(64))));
+    return JSON.parse(new TextDecoder().decode(await packeAus(new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-CBC', iv: paket.slice(16, 32) }, k, paket.slice(64))))));
   }
   function starte(inhalt) {
     var s = document.createElement('style'); s.textContent = inhalt.css; document.getElementById('schloss-stil').replaceWith(s);
@@ -79,7 +106,7 @@ body { font: 500 18px/1.45 ui-rounded, "SF Pro Rounded", "Avenir Next", "Segoe U
   function hinweis(t) { haupt.innerHTML = '<h1>Trivial Pursuit</h1><p></p><button>Noch einmal versuchen</button>'; haupt.querySelector('p').textContent = t; haupt.querySelector('button').onclick = function () { location.reload(); }; }
   (async function () {
     if (!window.crypto || !crypto.subtle) return hinweis('Dieser Browser kann die App nicht öffnen. Aktualisiere ihn oder prüfe, ob die Adresse mit https beginnt.');
-    try { var r = await fetch('app.bin'); if (!r.ok) throw 0; paket = new Uint8Array(await r.arrayBuffer()); } catch (e) { return hinweis('Die Karten lassen sich gerade nicht laden. Prüfe die Internetverbindung.'); }
+    try { var r = await fetch('app2.bin'); if (!r.ok) throw 0; paket = new Uint8Array(await r.arrayBuffer()); } catch (e) { return hinweis('Die Karten lassen sich gerade nicht laden. Prüfe die Internetverbindung.'); }
     var k = lies(), i = null;
     if (k) { try { i = await oeffne(zuBytes(k)); } catch (e) {} if (!i) vergiss(); }
     if (i) starte(i); else frage();
