@@ -1,5 +1,5 @@
 /* Hält die App auf dem Gerät bereit. Bei jeder Änderung an der App die Nummer erhöhen. */
-var STAND = 'sechserlei-20261226030145';
+var STAND = 'sechserlei-20261226144048';
 var DATEIEN = ['./', 'index.html', 'app.bin', 'manifest.webmanifest', 'icon-192.png', 'icon-180.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(STAND).then(function (c) { return Promise.all(DATEIEN.map(function (d) { return fetch(d, { cache: 'reload' }).then(function (r) { if (!r.ok) throw new Error(d); return c.put(d, r); }); })); }).then(function () { return self.skipWaiting(); }));
