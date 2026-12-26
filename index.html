@@ -62,7 +62,7 @@ body { font: 500 18px/1.45 ui-rounded, "SF Pro Rounded", "Avenir Next", "Segoe U
   function starte(inhalt) {
     var s = document.createElement('style'); s.textContent = inhalt.css; document.getElementById('schloss-stil').replaceWith(s);
     haupt.remove(); var d = document.createElement('div'); d.id = 'app'; d.setAttribute('aria-live', 'off'); d.innerHTML = '<p class="laden">Die Karten werden gemischt …</p>'; document.body.prepend(d);
-    window.FRAGEN = inhalt.fragen;
+    window.FRAGEN = inhalt.fragen; window.BILDER = inhalt.bilder; if (inhalt.abgleich) window.ABGLEICH = inhalt.abgleich;
     inhalt.js.forEach(function (t) { var j = document.createElement('script'); j.textContent = t; document.body.appendChild(j); });
   }
   function frage() {
